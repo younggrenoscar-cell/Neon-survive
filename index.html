@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Survivor: Custom</title>
+    <style>
+        :root { --neon: #0ff; }
+        body { margin: 0; background: #050505; color: var(--neon); font-family: 'Courier New', monospace; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        canvas { display: none; border: 1px solid var(--neon); cursor: none; }
+        
+        #menu { text-align: center; border: 2px solid var(--neon); padding: 30px; background: rgba(0, 255, 255, 0.05); width: 400px; box-shadow: 0 0 20px rgba(0, 255, 255, 0.2); }
+        h1 { font-size: 2rem; letter-spacing: 3px; margin-bottom: 20px; text-shadow: 0 0 10px var(--neon); }
+        
+        .section { margin-bottom: 20px; border-top: 1px solid rgba(0,255,255,0.3); padding-top: 10px; }
+        .label { font-size: 0.8rem; margin-bottom: 10px; display: block; }
+        
+        .btn-group { display: flex; gap: 10px; justify-content: center; margin-bottom: 10px; }
+        button { 
+            background: transparent; color: var(--neon); border: 1px solid var(--neon); padding: 8px 12px; 
+            cursor: pointer; text-transform: uppercase; transition: 0.2s; font-size: 0.7rem;
+        }
+        button:hover, button.active { background: var(--neon); color: #000; box-shadow: 0 0 15px var(--neon); }
+        
+        #start-btn { width: 100%; margin-top: 20px; padding: 15px; font-weight: bold; font-size: 1rem; }
+        #stats { position: absolute; top: 10px; left: 20px; font-size: 18px; display: none; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <h1>NEON SURVIVOR</h1>
+        
+        <div class="section">
+            <span class="label">DRONE COLOR</span>
+            <div class="btn-group">
+                <button onclick="setColor('#0ff', this)" class="active">Cyan</button>
+                <button onclick="setColor('#f0f', this)">Pink</button>
+                <button onclick="setColor('#0f0', this)">Lime</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <span class="label">DRONE SHAPE</span>
+            <div class="btn-group">
+                <button onclick="setShape('circle', this)" class="active">Orb</button>
+                <button onclick="setShape('square', this)">Core</button>
+                <button onclick="setShape('triangle', this)">Delta</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <span class="label">DIFFICULTY</span>
+            <div class="btn-group">
+                <button onclick="setDiff(0.03, this)" class="active">Easy</button>
+                <button onclick="setDiff(0.07, this)">Medium</button>
+                <button onclick="setDiff(0.12, this)">Hard</button>
+            </div>
+        </div>
+
+        <button id="start-btn" onclick="startGame()">INITIATE PROTOCOL</button>
+    </div>
+
+    <div id="stats">SCORE: <span id="scoreVal">0</span></div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const menu = document.getElementById('menu');
+    const stats = document.getElementById('stats');
+    const scoreVal = document.getElementById('scoreVal');
+
+    let drone = { x: 0, y: 0, radius: 12, color: '#0ff', shape: 'circle' };
+    let mouse = { x: 0, y: 0 };
+    let enemies = [];
+    let score = 0;
+    let followSpeed = 0.03;
+    let gameActive = false;
+
+    // Customization logic
+    function setColor(c, btn) { 
+        drone.color = c; 
+        document.documentElement.style.setProperty('--neon', c);
+        updateActive(btn); 
+    }
+    function setShape(s, btn) { drone.shape = s; updateActive(btn); }
+    function setDiff(d, btn) { followSpeed = d; updateActive(btn); }
+    
+    function updateActive(btn) {
+        Array.from(btn.parentElement.children).forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function startGame() {
+        gameActive = true;
+        menu.style.display = 'none';
+        canvas.style.display = 'block';
+        stats.style.display = 'block';
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        drone.x = canvas.width / 2;
+        drone.y = canvas.height / 2;
+        spawnEnemy();
+        animate();
+    }
+
+    window.addEventListener('mousemove', (e) => {
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+    });
+
+    function spawnEnemy() {
+        if (!gameActive) return;
+        enemies.push({
+            x: Math.random() < 0.5 ? -30 : canvas.width + 30,
+            y: Math.random() * canvas.height,
+            size: 20,
+            speed: 2 + (score / 1000)
+        });
+        setTimeout(spawnEnemy, Math.max(200, 700 - (score / 5)));
+    }
+
+    function drawDrone() {
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = drone.color;
+        ctx.fillStyle = drone.color;
+        ctx.beginPath();
+        if (drone.shape === 'circle') {
+            ctx.arc(drone.x, drone.y, drone.radius, 0, Math.PI * 2);
+        } else if (drone.shape === 'square') {
+            ctx.rect(drone.x - 10, drone.y - 10, 20, 20);
+        } else {
+            ctx.moveTo(drone.x, drone.y - 15);
+            ctx.lineTo(drone.x - 15, drone.y + 15);
+            ctx.lineTo(drone.x + 15, drone.y + 15);
+        }
+        ctx.fill();
+        ctx.closePath();
+    }
+
+    function animate() {
+        if (!gameActive) return;
+        requestAnimationFrame(animate);
+        ctx.fillStyle = 'rgba(5, 5, 5, 0.2)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Dotted Line
+        ctx.strokeStyle = drone.color;
+        ctx.setLineDash([5, 10]);
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.4;
+        ctx.beginPath();
+        ctx.moveTo(drone.x, drone.y);
+        ctx.lineTo(mouse.x, mouse.y);
+        ctx.stroke();
+        ctx.globalAlpha = 1.0;
+
+        // Drone Movement
+        drone.x += (mouse.x - drone.x) * followSpeed;
+        drone.y += (mouse.y - drone.y) * followSpeed;
+        drawDrone();
+
+        // Enemies
+        enemies.forEach((en, i) => {
+            const angle = Math.atan2(drone.y - en.y, drone.x - en.x);
+            en.x += Math.cos(angle) * en.speed;
+            en.y += Math.sin(angle) * en.speed;
+
+            ctx.shadowBlur = 5;
+            ctx.shadowColor = '#fff';
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(en.x, en.y, en.size, en.size);
+
+            const dist = Math.hypot(drone.x - en.x, drone.y - en.y);
+            if (dist < drone.radius + 10) {
+                gameActive = false;
+                alert("SYSTEM FAILURE. SCORE: " + score);
+                location.reload();
+            }
+        });
+
+        score++;
+        scoreVal.innerText = score;
+    }
+</script>
+</body>
+</html>
